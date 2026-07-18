@@ -1,0 +1,257 @@
+{
+  "name": "Weather &AI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 17,
+              "triggerAtMinute": 15
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -400,
+        0
+      ],
+      "id": "91d1f795-78ba-42bf-ae63-98687655637c",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=7.8731&longitude=80.7718&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -176,
+        128
+      ],
+      "id": "f025d5a0-7f93-4940-aabf-c908af9617f0",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1Yg7TjPAWewaQWjxOfbLiUqemyY5QSvSUktI9WtQ9QWY",
+          "mode": "list",
+          "cachedResultName": "Tasks",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Yg7TjPAWewaQWjxOfbLiUqemyY5QSvSUktI9WtQ9QWY/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1Yg7TjPAWewaQWjxOfbLiUqemyY5QSvSUktI9WtQ9QWY/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -176,
+        -80
+      ],
+      "id": "a88693bc-e4b5-4a9f-b0df-716611f6d9d6",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "YOUR_GOOGLE_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get today's local date (IST safe)\nconst options = { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Asia/Kolkata' };\nconst today = new Date().toLocaleDateString('en-ZA', options); // Gives 'yyyy/mm/dd'\n\n// 2. Filter today's tasks from Google Sheet\nconst todaysTasks = $input.all().filter(item => {\n  return item.json[\"Date\"] === today;\n});\n\n// 3. Extract just the task text into a clean list\nconst taskList = todaysTasks.map(item => item.json[\"Task\"]).join(', ');\n\nreturn [{\n  json: {\n    today_date: today,\n    tasks: taskList || \"No major tasks for today! Chill day.\"\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        48,
+        -80
+      ],
+      "id": "7e83fa5d-8f98-4db9-a19f-0fdf82baa3f1",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        64,
+        112
+      ],
+      "id": "a1dd191c-1fe9-48cc-891e-7ce984bfcdd7",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Act as a personal AI assistant. Create a highly motivating, friendly morning update using this data: Date: {{ $json.today_date }}, Current Temperature: {{ $json.current.temperature_2m }}°C, Today's Tasks: {{ $json.tasks }}. Tone: Energetic and friendly. Use only English, do not mix any Tamil words. Keep the whole response under 3 lines max.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        320,
+        112
+      ],
+      "id": "50401abb-ebe4-4482-9c4b-65983b350d8b",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.1-8b-instant",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        320,
+        -64
+      ],
+      "id": "1e882e15-7019-4d18-834b-29fe558eee9a",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "vCadctF9cSEswOjV",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "YOUR_PHONE_NUMBER",
+        "toWhatsapp": true,
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        704,
+        112
+      ],
+      "id": "cc05883f-8706-455f-8c68-e18d9627f4a2",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "credentials": {
+        "twilioApi": {
+          "id": "YOUR_TWILIO_SID",
+          "name": "Twilio account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "45442bd0-1b89-4949-884d-bea1f996ac03",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "dab6f6e5791ae912e4108e77d743f537d74486eb6f8a7d955e0fdc07ec29fca6"
+  },
+  "nodeGroups": [],
+  "id": "K6ICYzaMhf1TdDVe",
+  "tags": []
+}
